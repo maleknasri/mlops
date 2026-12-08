@@ -7,10 +7,12 @@ jupyter
 mlflow
 joblib
 prefect
-fastapi
-uvicorn
+fastapi==0.165.0
+uvicorn==0.54.0
 black
 flake8
 bandit
 pytest
 httpx
+streamlit==1.40.0
+requests==2.32.3
