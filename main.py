@@ -1,3 +1,4 @@
+import os
 import subprocess  # nosec B404
 import sys
 
@@ -80,6 +81,18 @@ def run_tests():
         [sys.executable, "-m", "pytest", "-q", "test_model_pipeline.py"],
         check=True,
     )
+
+
+REPO_URL = "https://github.com/maleknasri/mlops.git"
+
+
+def run_git_sync():
+    """Récupère le projet : git pull si le dépôt existe, sinon git clone."""
+    if os.path.isdir(".git"):
+        cmd = ["git", "pull", "--ff-only", "origin", "main"]
+    else:
+        cmd = ["git", "clone", REPO_URL, "mlops"]
+    subprocess.run(cmd, check=True)  # nosec B603 B607
 
 
 def run_pipeline():

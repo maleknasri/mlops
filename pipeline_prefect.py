@@ -8,6 +8,11 @@ import main as steps
 # ---------------------------------------------------------------
 # TASKS
 # ---------------------------------------------------------------
+@task(name="Récupérer le projet (git)")
+def git_task():
+    steps.run_git_sync()
+
+
 @task(name="Installer les dépendances")
 def install_task():
     steps.install_dependencies()
@@ -65,7 +70,8 @@ def evaluate_task(model, X_test, y_test):
 # ---------------------------------------------------------------
 @flow(name="code")
 def code_flow():
-    """Installation, formatage, qualité, sécurité et tests unitaires."""
+    """Git, installation, formatage, qualité, sécurité et tests unitaires."""
+    git_task()
     install_task()
     format_task()
     quality_task()
