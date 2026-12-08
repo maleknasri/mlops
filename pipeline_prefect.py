@@ -65,6 +65,18 @@ def evaluate_task(model, X_test, y_test):
     return results
 
 
+@task(name="Prédiction")
+def predict_task(model, data):
+    preds = steps.run_predict(model, data)
+    print(f"Prédictions : {preds}")
+    return preds
+
+
+@task(name="Nettoyage")
+def clean_task():
+    steps.run_clean()
+
+
 # ---------------------------------------------------------------
 # FLOWS
 # ---------------------------------------------------------------
@@ -106,10 +118,33 @@ def evaluate_flow():
     return evaluate_task(model, X_test, y_test)
 
 
+@flow(name="install")
+def install_flow():
+    """Installation des dépendances."""
+    install_task()
+
+
+@flow(name="predict")
+def predict_flow():
+    """Chargement du modèle + prédiction sur 5 exemples."""
+    _, X_test, _, _ = prepare_task()
+    model = load_task()
+    return predict_task(model, X_test.head(5))
+
+
+@flow(name="clean")
+def clean_flow():
+    """Suppression du modèle et des caches."""
+    clean_task()
+
+
 # ---------------------------------------------------------------
 # LANCEMENT
 # ---------------------------------------------------------------
 FLOWS = {
+    "install": install_flow,
+    "predict": predict_flow,
+    "clean": clean_flow,
     "all": all_flow,
     "code": code_flow,
     "train": train_flow,

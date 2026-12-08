@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess  # nosec B404
 import sys
 
@@ -93,6 +94,12 @@ def run_git_sync():
     else:
         cmd = ["git", "clone", REPO_URL, "mlops"]
     subprocess.run(cmd, check=True)  # nosec B603 B607
+
+
+def run_clean():
+    """Supprime le modèle généré et les caches."""
+    for path in ["models", ".pytest_cache", "__pycache__"]:
+        shutil.rmtree(path, ignore_errors=True)
 
 
 def run_pipeline():

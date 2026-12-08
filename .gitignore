@@ -5,3 +5,12 @@ models/
 mlruns/
 .pytest_cache/
 .ipynb_checkpoints/
+data/
+*.csv
+*.parquet
+*.pkl
+*.joblib
+.env
+*.pem
+*.key
+.git-credentials
