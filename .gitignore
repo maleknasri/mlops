@@ -14,3 +14,8 @@ data/
 *.pem
 *.key
 .git-credentials
+mlflow.db
+mlruns/
+mlartifacts/
+mlflow.log
+artifacts/

@@ -10,6 +10,8 @@ from model_pipeline import (
     load_model,
     evaluate_model,
     predict,
+    train_model_mlflow,
+    evaluate_model_mlflow,
 )
 
 
@@ -44,6 +46,18 @@ def run_load():
 def run_evaluate(model, X_test, y_test):
     """Étape : évaluation du modèle."""
     return evaluate_model(model, X_test, y_test)
+
+
+def run_train_mlflow(X_train, y_train, n_estimators=100, max_depth=None):
+    """Étape : entraînement suivi par MLflow (renvoie model, run_id)."""
+    return train_model_mlflow(
+        X_train, y_train, n_estimators=n_estimators, max_depth=max_depth
+    )
+
+
+def run_evaluate_mlflow(model, X_test, y_test, run_id):
+    """Étape : évaluation loguée dans le run MLflow."""
+    return evaluate_model_mlflow(model, X_test, y_test, run_id)
 
 
 def run_predict(model, data):

@@ -1,5 +1,9 @@
 import argparse
+from typing import Optional
+import subprocess  # nosec B404
+import sys
 
+import requests
 from prefect import flow, task
 
 import main as steps
@@ -65,6 +69,29 @@ def evaluate_task(model, X_test, y_test):
     return results
 
 
+@task(name="Vérifier / démarrer MLflow")
+def ensure_mlflow_task():
+    """Démarre le serveur MLflow (make mlflow) s'il ne répond pas."""
+    try:
+        ok = requests.get("http://127.0.0.1:5000/health", timeout=2).ok
+    except requests.exceptions.RequestException:
+        ok = False
+    if not ok:
+        subprocess.run(["make", "mlflow"], check=True)  # nosec B603 B607
+
+
+@task(name="Entraînement + suivi MLflow")
+def train_mlflow_task(X_train, y_train, n_estimators, max_depth):
+    return steps.run_train_mlflow(X_train, y_train, n_estimators, max_depth)
+
+
+@task(name="Évaluation + suivi MLflow")
+def evaluate_mlflow_task(model, X_test, y_test, run_id):
+    results = steps.run_evaluate_mlflow(model, X_test, y_test, run_id)
+    print(f"Accuracy : {results['accuracy']:.4f}")
+    return results
+
+
 @task(name="Prédiction")
 def predict_task(model, data):
     preds = steps.run_predict(model, data)
@@ -75,6 +102,27 @@ def predict_task(model, data):
 @task(name="Nettoyage")
 def clean_task():
     steps.run_clean()
+
+
+# 0.0.0.0 : nécessaire sous WSL pour accéder à l'API depuis Windows
+API_HOST = "0.0.0.0"  # nosec B104
+
+
+@task(name="Lancer l'API")
+def api_task():
+    """Lance le serveur Uvicorn (API FastAPI), comme à l'étape 03."""
+    cmd = [
+        sys.executable,
+        "-m",
+        "uvicorn",
+        "app:app",
+        "--reload",
+        "--host",
+        API_HOST,
+        "--port",
+        "8000",
+    ]
+    subprocess.run(cmd, check=True)  # nosec B603
 
 
 # ---------------------------------------------------------------
@@ -102,12 +150,13 @@ def all_flow():
 
 
 @flow(name="train")
-def train_flow():
-    """Préparation des données + entraînement (+ sauvegarde)."""
+def train_flow(n_estimators: int = 100, max_depth: Optional[int] = None):
+    """MLflow + préparation + entraînement + sauvegarde + évaluation."""
+    ensure_mlflow_task()
     X_train, X_test, y_train, y_test = prepare_task()
-    model = train_task(X_train, y_train)
+    model, run_id = train_mlflow_task(X_train, y_train, n_estimators, max_depth)
     save_task(model)
-    return model
+    return evaluate_mlflow_task(model, X_test, y_test, run_id)
 
 
 @flow(name="evaluate")
@@ -138,6 +187,12 @@ def clean_flow():
     clean_task()
 
 
+@flow(name="api")
+def api_flow():
+    """Démarre l'API FastAPI (reste actif jusqu'à Ctrl+C)."""
+    api_task()
+
+
 # ---------------------------------------------------------------
 # LANCEMENT
 # ---------------------------------------------------------------
@@ -149,6 +204,7 @@ FLOWS = {
     "code": code_flow,
     "train": train_flow,
     "evaluate": evaluate_flow,
+    "api": api_flow,
 }
 
 if __name__ == "__main__":
@@ -159,5 +215,10 @@ if __name__ == "__main__":
         default="all",
         help="Flow à exécuter",
     )
+    parser.add_argument("--n_estimators", type=int, default=100)
+    parser.add_argument("--max_depth", type=int, default=None)
     args = parser.parse_args()
-    FLOWS[args.flow]()
+    if args.flow == "train":
+        train_flow(n_estimators=args.n_estimators, max_depth=args.max_depth)
+    else:
+        FLOWS[args.flow]()
